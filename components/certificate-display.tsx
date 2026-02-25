@@ -24,13 +24,10 @@ export function CertificateDisplay({
   }
 
   function handleDownload() {
-    const link = document.createElement("a")
-    link.href = certificate.certificate_image_url
-    link.target = "_blank"
-    link.download = `Certificate-${certificate.enrollment_number}.jpg`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
+    window.open(
+      `/api/download-certificate?enrollment=${encodeURIComponent(certificate.enrollment_number)}`,
+      "_blank"
+    )
   }
 
   return (
