@@ -7,6 +7,9 @@ import { CertificateDisplay } from "@/components/certificate-display"
 import { InvalidCertificate } from "@/components/invalid-certificate"
 import { ShieldCheck, Lock, Zap } from "lucide-react"
 import type { VerificationResponse } from "@/lib/types"
+import { Shield } from "lucide-react"
+import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
 async function fetcher(url: string): Promise<VerificationResponse> {
   const res = await fetch(url)
@@ -69,6 +72,11 @@ export default function VerifyPage() {
 
   return (
     <main className="min-h-screen bg-background">
+      <Link href="/admin/login">
+        <Button size="icon" variant="outline">
+          <Shield className="w-4 h-4" />
+        </Button>
+      </Link>
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-border/60">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,var(--color-primary)/0.06,transparent_70%)]" />
@@ -157,15 +165,6 @@ export default function VerifyPage() {
                 title="Secure & Reliable"
                 description="Each certificate is uniquely linked to an enrollment number in our system"
               />
-            </div>
-
-            <div className="text-center pt-6">
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Need help? Contact us at{" "}
-                <span className="text-primary font-medium">
-                  support@upflairs.com
-                </span>
-              </p>
             </div>
           </div>
         )}

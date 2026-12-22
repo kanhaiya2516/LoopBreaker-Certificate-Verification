@@ -3,10 +3,12 @@ import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function POST(request: NextRequest) {
-  try {
+
+  try{
     const formData = await request.formData()
+
     const file = formData.get("file") as File
-    const enrollmentNumber = formData.get("enrollment_number") as string
+    const enrollmentFromForm = formData.get("enrollment_number") as string | null
 
     if (!file) {
       return NextResponse.json(
@@ -15,14 +17,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    if (!enrollmentNumber || enrollmentNumber.trim() === "") {
-      return NextResponse.json(
-        { error: "Enrollment number is required" },
-        { status: 400 }
-      )
-    }
+    // =========================
+    // FILE VALIDATION
+    // =========================
 
     const validTypes = ["image/jpeg", "image/png", "image/webp"]
+
     if (!validTypes.includes(file.type)) {
       return NextResponse.json(
         { error: "Only JPG, PNG, and WebP images are allowed" },
@@ -37,14 +37,42 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const sanitizedEnrollment = enrollmentNumber.trim().toUpperCase()
+    // =========================
+    // GET ENROLLMENT NUMBER
+    // =========================
 
-    // Check if enrollment number already exists
+    const originalName = file.name
+    const nameWithoutExt = originalName.replace(/\.[^/.]+$/, "")
+
+    // If admin edited the enrollment number, use that
+    let enrollmentNumber = enrollmentFromForm?.trim()
+
+    // Otherwise detect from filename
+    if (!enrollmentNumber) {
+      enrollmentNumber = nameWithoutExt
+        .replace(/[-_\s]+/g, "/")
+        .toUpperCase()
+    }
+
+    if (!enrollmentNumber) {
+      return NextResponse.json(
+        { error: "Enrollment number is required" },
+        { status: 400 }
+      )
+    }
+
+    enrollmentNumber = enrollmentNumber.toUpperCase()
+
+    // =========================
+    // CHECK IF ALREADY EXISTS
+    // =========================
+
     const supabase = await createClient()
+
     const { data: existing } = await supabase
       .from("certificates")
       .select("enrollment_number")
-      .eq("enrollment_number", sanitizedEnrollment)
+      .eq("enrollment_number", enrollmentNumber)
       .single()
 
     if (existing) {
@@ -54,19 +82,27 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Upload image to Vercel Blob
-    const ext = file.name.split(".").pop() || "jpg"
-    const fileName = `certificates/${sanitizedEnrollment.replace(/\//g, "-")}.${ext}`
+    // =========================
+    // UPLOAD IMAGE TO BLOB
+    // =========================
 
-    const blob = await put(fileName, file, {
-      access: "public",
-    })
+    const ext = originalName.split(".").pop() || "jpg"
 
-    // Insert record into Supabase
+    const blobFileName = `certificates/${nameWithoutExt}.${ext}`
+
+    const blob = await put(blobFileName, file, {
+  access: "public",
+  token: process.env.BLOB_READ_WRITE_TOKEN,
+});
+
+    // =========================
+    // SAVE TO DATABASE
+    // =========================
+
     const { error: insertError } = await supabase
       .from("certificates")
       .insert({
-        enrollment_number: sanitizedEnrollment,
+        enrollment_number: enrollmentNumber,
         certificate_image_url: blob.url,
       })
 
@@ -77,13 +113,19 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // =========================
+    // SUCCESS RESPONSE
+    // =========================
+
     return NextResponse.json({
       success: true,
-      enrollment_number: sanitizedEnrollment,
+      enrollment_number: enrollmentNumber,
       image_url: blob.url,
     })
+
   } catch (error) {
     console.error("Upload error:", error)
+
     return NextResponse.json(
       { error: "An unexpected error occurred during upload" },
       { status: 500 }

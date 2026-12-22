@@ -2,33 +2,43 @@ import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
 export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const enrollmentNumber = searchParams.get("enrollment")
-
-  if (!enrollmentNumber || enrollmentNumber.trim() === "") {
-    return NextResponse.json(
-      { error: "Enrollment number is required" },
-      { status: 400 }
-    )
-  }
-
-  const sanitized = enrollmentNumber.trim().toUpperCase()
-
   try {
+    const { searchParams } = new URL(request.url)
+    const enrollmentNumber = searchParams.get("enrollment")
+
+    if (!enrollmentNumber || enrollmentNumber.trim() === "") {
+      return NextResponse.json(
+        { error: "Enrollment number is required" },
+        { status: 400 }
+      )
+    }
+
+    const sanitized = enrollmentNumber.trim().toUpperCase()
+
+    console.log("Searching for:", sanitized)
+
     const supabase = await createClient()
 
     const { data, error } = await supabase
       .from("certificates")
-      .select("enrollment_number, certificate_image_url")
+      .select("*")
       .eq("enrollment_number", sanitized)
-      .single()
+      .maybeSingle()   // ✅ FIXED
 
-    if (error || !data) {
+    if (error) {
+      console.error("Supabase error:", error)
+
+      return NextResponse.json(
+        { error: error.message },
+        { status: 500 }
+      )
+    }
+
+    if (!data) {
       return NextResponse.json(
         {
           found: false,
-          message:
-            "No certificate found with this enrollment number. Please check and try again.",
+          message: "Certificate not found"
         },
         { status: 404 }
       )
@@ -36,14 +46,14 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       found: true,
-      certificate: {
-        enrollment_number: data.enrollment_number,
-        certificate_image_url: data.certificate_image_url,
-      },
+      certificate: data
     })
-  } catch {
+
+  } catch (err: any) {
+    console.error("SERVER ERROR:", err)
+
     return NextResponse.json(
-      { error: "An unexpected error occurred. Please try again later." },
+      { error: err.message },
       { status: 500 }
     )
   }
